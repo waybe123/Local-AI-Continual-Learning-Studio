@@ -1,0 +1,2 @@
+# Security
+Only run trusted source and verified builds in a writable private directory. The service binds to IPv4 loopback and checks Host, Origin and a random per-session key on actions. Never forward this port. Exit from the toolbar once work has stopped. Treat local/ as private. Paths, labels, configurations, images, weights and machine details can appear there. Do not share it wholesale. Use trusted, small image folders without junctions. The application does not sandbox image decoders. No pickle checkpoints are accepted. Report issues privately to the maintainer.

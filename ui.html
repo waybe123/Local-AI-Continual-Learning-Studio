@@ -1,0 +1,53 @@
+<!doctype html><html lang=en><meta charset=utf-8><title>Local AI Continual Learning Studio</title>
+<style>:root{--accent:#E7D3AC;--soft:#C4A77D;--bg:#211B16;--panel:#32281F;--line:#584838;--text:#FAF3E7}*{box-sizing:border-box}body{margin:auto;background:var(--bg);color:var(--text);font:15px "Segoe UI",sans-serif;max-width:1550px;padding:0 4% 60px}header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:20px 0;border-bottom:1px solid var(--line);font-weight:600;font-size:19px}header span{margin-right:auto}h1{font:500 36px Georgia;margin:22px 0 8px}h2{font-size:17px;font-weight:500;margin:0 0 12px}small,label,summary,figcaption{color:var(--soft);font-size:13px}summary{cursor:pointer;font-weight:600;padding:8px 0}button,input,select,textarea{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:7px;font:inherit;padding:9px;min-width:0;width:100%;margin:5px 0;accent-color:var(--accent)}button{cursor:pointer;width:auto;padding:9px 14px}button:hover{border-color:var(--accent)}button:disabled{opacity:.45}strong,b{color:var(--accent)}#go{background:var(--accent);color:var(--bg);font-weight:bold}section,aside,article{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:19px;margin:15px 0;min-width:0}.fields,.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}.wide{grid-column:1/-1}figure{margin:14px 0}img{width:100%;display:block;border-radius:6px;margin-top:7px;image-rendering:pixelated;object-fit:contain;max-height:310px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto}canvas{width:100%;height:160px}#machine{display:block;margin:12px 0}#history{width:170px}main>div{min-width:0}td,th{padding:9px;text-align:center;border-radius:4px}table{width:100%}progress{width:100%;accent-color:var(--accent)}@media(min-width:900px){#setup{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}#analysis{display:grid;grid-template-columns:1fr 1fr;gap:24px}#strip{display:flex;align-items:center;justify-content:space-around}#strip img{width:280px}}</style>
+<header><strong style="font-size:32px">∿</strong><span>Local AI Continual Learning Studio</span><select aria-label="Experiment history" id=history><option value="">Live session</option></select><button onclick="api('open')">Open exports ↗</button><button onclick="api('quit').then(()=>document.body.textContent='Session closed. You can close this tab.') " id=quit>Exit</button></header>
+<small id=machine></small><form id=form><nav><button id=go>Start experiment</button><button type=button onclick="api('stop')" id=stop>Stop</button><b id=status role=status></b></nav>
+<main><h1>Knowledge retention</h1><small>Inspect a sequence of tasks · track earlier skills after each update</small><section id=setup></section><article id=strip>Choose an algorithm or compare all five on the same training examples. The default dataset is MNIST.</article><div id=live></div><div id=analysis><section><div class=row><h2>Accuracy matrix</h2><select style='width:130px' id=focus aria-label=Algorithm></select></div><div id=matrix>Rows represent training stages. Columns represent test tasks.</div></section><section><h2>Mean accuracy & dashed forgetting</h2><canvas id=curve></canvas><small id=caption></small></section></div><section id=table>Results appear after each algorithm finishes.</section><div class=pair><article id=buffer>Replay memory</article><article id=fisher>Parameter importance</article></div></main></form><details><summary>Experiment details</summary><pre id=raw></pre></details>
+<script>
+const $=x=>document.getElementById(x),key='__TOKEN__',api=(path,c={})=>fetch('/'+path,{method:'POST',headers:{'X-Key':key},body:JSON.stringify(c)}).then(r=>r.json()), fields=o=>Object.entries(o).map(([k,[name,v]])=>'<label class="'+(typeof v==='string'?'wide':'')+'">'+name+(Array.isArray(v)?'<select name="'+k+'">'+v.map(x=>'<option>'+x+'</option>').join('')+'</select>':'<input name="'+k+'" value="'+v+'" '+(typeof v==='number'?'type=number step=any required':'')+'>')+'</label>').join(''),group=(title,o,open=true)=>'<details '+(open?'open':'')+'><summary>'+title+'</summary><div class=fields>'+fields(o)+'</div></details>',pic=(id,k,title)=>'<figure><figcaption>'+title+'</figcaption><img alt="'+title+'" src="/'+key+'/'+id+'/'+k+'.png"></figure>'
+function plot(id,series){
+let c=$(id),g=c.getContext('2d'),w=c.width=900,h=c.height=180,top=Math.max(...series.flat(),.00001)
+g.font='14px Segoe UI';g.fillStyle='white';g.fillText(top.toFixed(3),0,16)
+for(let i=0;i<5;i++){g.fillStyle='#ffffff12';g.fillRect(48,10+i*40,w,1)}
+series.forEach((a,j)=>{g.strokeStyle=getComputedStyle(document.body).getPropertyValue(j?'--soft':'--accent');g.lineWidth=3;g.setLineDash(j?[6,5]:[]);g.beginPath();a.forEach((v,i)=>g.lineTo(50+i*840/Math.max(a.length-1,1),170-v/top*160));g.stroke()})}
+let last='',active=''
+async function refresh(s){
+let busy=s.status==='Running';$('go').disabled=$('quit').disabled=busy;$('stop').disabled=!busy
+for(let id of s.runs)if(!$('history').querySelector('[value="'+id+'"]'))$('history').add(new Option(id,id))
+let id=$('history').value
+if(id)s=await fetch('/'+key+'/'+id+'/results.json').then(r=>r.json())
+$('status').textContent=s.status+'  '+s.id
+let stamp=[s.id,s.events.length,s.status].join()
+if(last===stamp)return
+last=stamp;$('raw').textContent=JSON.stringify(s.events.at(-1),null,2)
+if(s.id)render(s.id,s.events,s.status)}
+$('form').onsubmit=async e=>{e.preventDefault();$('history').value='';$('go').disabled=true;await refresh(await api('run',Object.fromEntries(new FormData(e.target))))}
+async function poll(){try{await refresh(await api('state'));setTimeout(poll,900)}catch(e){$('status').textContent=String(e)}}
+function monitor(){api('hardware').then(h=>$('machine').textContent=Object.values(h).slice(0,2).join('   /   ')+'    •    '+h.free_ram_MB+' MB free RAM    •    '+h.free_disk_MB+' MB free disk')}
+$('setup').innerHTML=group('01  /  Task sequence',{scenario:['Scenario',['Class','Task','Permuted','Rotated']],tasks:['Tasks',5],samples:['Train samples',600],order:['Order',['Original','Reverse','Shuffle']],custom:['Custom order · e.g. 2,1,3,4,5',''],folder:['Class folder · blank for MNIST','']},false)+group('02  /  Model & training',{model:['Architecture',['MLP','Deep','CNN','Linear']],hidden:['Hidden',96],epochs:['Epochs',3],batch:['Batch',64],seed:['Seed',42],device:['Device',['cpu','cuda']],lr:['Rate',.003],decay:['Weight decay',.001],drop:['Dropout',0],activation:['Activation',['ReLU','GELU']],minutes:['Time cap',10]},false)+group('03  /  Learning strategy',{algorithm:['Algorithm',['Compare','Naive','Replay','EWC','LwF','Joint']],capacity:['Buffer',100],strategy:['Sampling',['Reservoir','Balanced','Random']],ratio:['Replay ratio',.5],strength:['EWC λ',100],temperature:['Temperature',2],alpha:['Distill weight',1]},false)
+const pct=x=>x==null?'—':(100*x).toFixed(1)+'%'
+function render(id,events,status){
+if(!events.length)return
+let tasks=events.filter(e=>e.row),done=events.filter(e=>e.done),e=events.filter(e=>e.epoch).at(-1)
+if(e)$('live').textContent=e.method+'   /   stage '+e.task+'   /   epoch '+e.epoch+'   /   objective '+e.loss.toFixed(4)+'   /   '+e.seconds.toFixed(2)+' s'
+let n=Math.max(0,...tasks.map(x=>x.row.length))
+$('strip').innerHTML='<img src="/'+key+'/'+id+'/tasks.png" alt="Sample from each task">'+Array.from({length:n},(_,i)=>'<b> T'+(i+1)+' </b>').join(' ⟶ ')
+if(!done.length)return
+let focus=$('focus').value
+$('focus').innerHTML=done.map(e=>'<option>'+e.done+'</option>').join('')
+$('focus').value=done.some(e=>e.done===focus)?focus:done.some(e=>e.done==='Replay')?'Replay':done[0].done
+function show(){
+let result=done.find(e=>e.done===$('focus').value).metrics,a=result.matrix
+$('matrix').innerHTML='<div style="overflow:auto"><table><tr><th>After</th>'+a.at(-1).map((v,i)=>'<th>T'+(i+1)+'</th>').join('')+'</tr>'+a.map((row,i)=>'<tr><th>'+($('focus').value==='Joint'?'All':'T'+(i+1))+'</th>'+row.map(v=>'<td style="background:rgba(231,211,172,'+(.05+.95*v)+');color:'+(v>.44?'#211B16':'#FAF3E7')+'">'+pct(v)+'</td>').join('')+'</tr>').join('')+'</table></div>'
+let mean=r=>r.reduce((x,y)=>x+y,0)/r.length
+plot('curve',[a.map(mean),a.map((row,i)=>i?mean(row.slice(0,-1).map((v,j)=>Math.max(...a.slice(j,i+1).map(x=>x[j]))-v)):0)])
+$('caption').textContent='Final average '+pct(result.average)+'   ·   forgetting '+pct(result.forgetting)+'   ·   BWT '+pct(result.bwt)}
+$('focus').onchange=show;show()
+$('table').innerHTML='<h2>Algorithm comparison</h2><div style="overflow:auto"><table><tr><th>Method</th><th>Mean accuracy</th><th>Forgetting</th><th>BWT</th><th>Seconds</th><th>Replay reads</th></tr>'+done.map(({done:k,metrics:m})=>'<tr><td>'+k+'</td><td><b>'+pct(m.average)+'</b></td><td>'+pct(m.forgetting)+'</td><td>'+pct(m.bwt)+'</td><td>'+m.seconds.toFixed(3)+'</td><td>'+m.replay_examples+'</td></tr>').join('')+'</table></div><small>Joint training accesses all tasks at once. It is a separate reference.</small>'
+let replay=done.find(e=>e.done==='Replay')?.metrics,ewc=done.find(e=>e.done==='EWC')?.metrics
+$('buffer').innerHTML=replay?.stored?pic(id,'buffer','Replay · '+replay.stored.length+' items · '+replay.buffer_bytes+' pixel bytes')+'<details><summary>Labels / task IDs</summary>'+replay.stored.map(([y,k])=>y+' / T'+(k+1)).join(' · ')+'</details>':'No replay samples'
+$('fisher').innerHTML=ewc?'<h2>Final empirical Fisher · layer mean</h2>'+Object.entries(ewc.importance.at(-1)).map(([k,v])=>'<p>'+k+'　<b>'+v.mean.toExponential(2)+'</b></p>').join(''):'No EWC results'
+}
+monitor();setInterval(monitor,15000);poll()</script></html>
+
+

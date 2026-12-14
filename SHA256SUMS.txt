@@ -1,0 +1,1 @@
+c6f7ef73ff9f82eddff68efcdd069574d1f44e4a9b6cb3b4a34ddce7e7591be6  LocalAIContinualLearningStudio-win-x64.zip

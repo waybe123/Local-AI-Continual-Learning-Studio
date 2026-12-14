@@ -1,0 +1,8 @@
+local/
+__pycache__/
+*.zip
+*.exe
+*.safetensors
+.venv/
+runtime/
+.ruff_cache/
